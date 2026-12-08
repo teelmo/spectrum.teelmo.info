@@ -24,10 +24,11 @@ export class SpectrumProcessor {
    * @param {Uint8Array|null} bins raw FFT data, or null while idle
    * @param {number} dt seconds since the previous call
    * @param {object} s current settings
+   * @param {number} topBin number of bins to use, counted from the lowest (caps the displayed frequency range)
    */
-  update(bins, dt, s) {
+  update(bins, dt, s, topBin) {
     const bands = bandCount(s);
-    this.#configure(bands, s.minbin, bins?.length ?? this.#binCount);
+    this.#configure(bands, s.minbin, topBin || bins?.length || this.#binCount);
 
     if (!bins) {
       this.norms.fill(0);

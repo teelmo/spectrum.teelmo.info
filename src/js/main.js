@@ -1,6 +1,6 @@
 import '../styles/styles.css';
 import { AudioEngine } from './audio/engine.js';
-import { UI_IDLE_MS } from './config.js';
+import { MAX_FREQUENCY, UI_IDLE_MS } from './config.js';
 import { SpectrumProcessor } from './dsp/spectrum.js';
 import { isIOS, isStandalone } from './lib/platform.js';
 import { createSettings } from './lib/settings.js';
@@ -34,7 +34,7 @@ let lastTime = 0;
 function render(now = performance.now()) {
   const dt = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
   lastTime = now;
-  processor.update(engine.read(), dt, settings.values);
+  processor.update(engine.read(), dt, settings.values, engine.binsBelow(MAX_FREQUENCY));
   renderer.draw(processor.norms, processor.peaks, settings.values, now / 1000);
 }
 

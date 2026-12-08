@@ -38,6 +38,8 @@ User-adjustable settings (style, resolution, height, noise floor, sensitivity, t
 - **True full screen**: in Safari the Full screen button uses the Fullscreen API. For no browser UI at all, use Share > *Add to Home Screen* and launch from the icon (standalone mode, translucent status bar, safe areas respected).
 - Tap the visualiser to show/hide the controls; they also fade out by themselves after a few seconds of listening.
 - The screen is kept awake while listening (Screen Wake Lock, iOS 16.4+).
+- Settings are saved in the browser. Retuning the defaults of the signal settings (noise floor, sensitivity, treble boost, smoothing, low cut) is done by bumping `SETTINGS_VERSION` in `src/js/config.js`: saved browsers then pick up the new values once, and keep style, colours, resolution and height.
+- The display covers about 20 Hz to 16 kHz (`MAX_FREQUENCY` in `src/js/config.js`); music through a mic has almost nothing above that, so those bars would always sit dead.
 - Colours switches every style between **Glow** (vivid, as designed) and **Pastel** (colours mixed halfway towards white; helpers in `src/js/lib/colors.js`).
 - Treble boost gives the higher bands extra gain (real sound loses energy towards the highs), so high notes show up in every style. It only scales what is above the noise floor, so silence stays silent.
 - Echo cancellation, noise suppression and auto gain are switched off for the mic, so the analyser sees the real signal.

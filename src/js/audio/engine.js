@@ -23,6 +23,13 @@ export class AudioEngine {
     return this.#analyser?.frequencyBinCount ?? 0;
   }
 
+  /** Number of FFT bins that lie below `frequency` (Hz), so the top of the display can be capped. */
+  binsBelow(frequency) {
+    if (!this.#analyser) return 0;
+    const bins = this.#analyser.frequencyBinCount;
+    return Math.max(1, Math.min(bins, Math.round((frequency / (this.#ctx.sampleRate / 2)) * bins)));
+  }
+
   async start(deviceId) {
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error('Microphone access needs a secure (https) connection.');
