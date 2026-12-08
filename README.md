@@ -31,13 +31,15 @@ src/styles/           tokens, base, stage, intro, ui, slider
 
 Four visual styles. Wave and Bars share one palette (cyan, blue, violet, magenta, defined as `--color-spectrum-*-rgb` tokens in `src/styles/tokens.css` and read by the renderer): both mirrored left/right with bass in the middle: **Wave** (default; isolated, rounded lobes drawn with curved ripple strands that drift outward; the lobe heights are the real spectrum, the ripples are decoration) and **Bars**. **Orb** is a rainbow wireframe sphere: rings from bass (bottom, red) to treble (top, blue) are deformed by the spectrum, over drifting translucent ribbons (`src/js/render/orb.js`). **LED** is a desk-style LED display: columns of stacked segments coloured by height (green at the bottom to yellow at the top) with hot centres, peak-hold segments and a table reflection; Resolution sets the number of columns (`src/js/render/led.js`).
 
-User-adjustable settings (style, resolution, height, noise floor, sensitivity, smoothing, low cut) are defined once in `src/js/lib/settings.js`; the sliders are generated from that list and persisted in `localStorage`.
+User-adjustable settings (style, resolution, height, noise floor, sensitivity, treble boost, smoothing, low cut) are defined once in `src/js/lib/settings.js`; the sliders are generated from that list and persisted in `localStorage`.
 
 ## iPad / touch notes
 
 - **True full screen**: in Safari the Full screen button uses the Fullscreen API. For no browser UI at all, use Share > *Add to Home Screen* and launch from the icon (standalone mode, translucent status bar, safe areas respected).
 - Tap the visualiser to show/hide the controls; they also fade out by themselves after a few seconds of listening.
 - The screen is kept awake while listening (Screen Wake Lock, iOS 16.4+).
+- Colours switches every style between **Glow** (vivid, as designed) and **Pastel** (colours mixed halfway towards white; helpers in `src/js/lib/colors.js`).
+- Treble boost tilts the spectrum upwards (real sound loses 3-6 dB per octave towards the highs), so high notes show up in every style.
 - Echo cancellation, noise suppression and auto gain are switched off for the mic, so the analyser sees the real signal.
 - Microphone access requires https.
 

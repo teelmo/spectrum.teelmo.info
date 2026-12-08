@@ -1,3 +1,5 @@
+import { hslToRgb, softAmount, soften } from '../lib/colors.js';
+
 // "Orb" style: a rainbow wireframe sphere whose rings are deformed by the spectrum, over drifting coloured ribbons.
 // Bass lives in the big lumps at the bottom (red), treble in the fine ridges at the top (blue).
 
@@ -41,13 +43,14 @@ export class Orb {
     this.#lastTime = time;
     this.#spin += dt * (SPIN_BASE + SPIN_LOUD * averageOf(norms, 0, norms.length));
     const bass = averageOf(norms, 0, Math.max(1, Math.floor(norms.length * 0.15)));
-    this.#drawRibbons(ctx, w, h, time, bass);
-    this.#drawMesh(ctx, w, h, background, norms, s, time, bass);
+    const soft = softAmount(s);
+    this.#drawRibbons(ctx, w, h, time, bass, soft);
+    this.#drawMesh(ctx, w, h, background, norms, s, time, bass, soft);
   }
 
   // ─── Backdrop ─────────────────────────────────────────────────────────────
 
-  #drawRibbons(ctx, w, h, time, bass) {
+  #drawRibbons(ctx, w, h, time, bass, soft) {
     const ribbons = [
       { hue: 265, y: 0.3, thick: 0.1, a1: 0.07, f1: 1.6, s1: 0.35, a2: 0.03, f2: 3.1, s2: -0.5, alpha: 0.1 },
       { hue: 215, y: 0.5, thick: 0.14, a1: 0.09, f1: 1.1, s1: -0.28, a2: 0.04, f2: 2.4, s2: 0.42, alpha: 0.08 },
@@ -76,16 +79,16 @@ export class Orb {
       }
       ctx.closePath();
       const hue = (r.hue + time * 3) % 360; // colours drift slowly around the wheel
-      ctx.fillStyle = `hsl(${hue} 85% 60% / ${r.alpha * 1.3})`;
+      ctx.fillStyle = `rgba(${soften(hslToRgb(hue, 0.85, 0.6), soft).join(', ')}, ${r.alpha * 1.3})`;
       ctx.fill();
-      ctx.strokeStyle = `hsl(${hue} 90% 68% / ${r.alpha * 2.8})`;
+      ctx.strokeStyle = `rgba(${soften(hslToRgb(hue, 0.9, 0.68), soft).join(', ')}, ${r.alpha * 2.8})`;
       ctx.stroke();
     }
   }
 
   // ─── Mesh ─────────────────────────────────────────────────────────────────
 
-  #drawMesh(ctx, w, h, background, norms, s, time, bass) {
+  #drawMesh(ctx, w, h, background, norms, s, time, bass, soft) {
     const lon = Math.min(96, Math.max(24, Math.round(s.bars / 2)));
     const lat = Math.round(lon * 0.62);
     this.#allocate(lon, lat);
@@ -216,10 +219,10 @@ export class Orb {
       if (capFade < 0.02) continue;
       // A soft wash of the ring's colour, so the cap reads as part of the surface rather than a hole.
       ctx.globalAlpha = 0.22 * capFade;
-      ctx.fillStyle = this.#color(this.#vh[ring * stride], 40);
+      ctx.fillStyle = this.#color(this.#vh[ring * stride], 40, soft);
       ctx.fill();
       ctx.globalAlpha = 0.6 * capFade;
-      ctx.strokeStyle = this.#color(this.#vh[ring * stride], 50);
+      ctx.strokeStyle = this.#color(this.#vh[ring * stride], 50, soft);
       ctx.stroke();
     }
 
@@ -244,7 +247,7 @@ export class Orb {
       const lightness = 40 + energy * 22 + nearness * 12;
       if (fade < 0.02) continue;
       ctx.globalAlpha = (0.45 + 0.55 * nearness) * fade;
-      ctx.strokeStyle = this.#color(this.#vh[a], lightness);
+      ctx.strokeStyle = this.#color(this.#vh[a], lightness, soft);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
@@ -281,12 +284,13 @@ export class Orb {
     this.#scratch = new Float32Array(lat + 1);
   }
 
-  // Cached hsl() strings: building one per quad per frame would be wasteful.
-  #color(hue, lightness) {
-    const key = (Math.round(hue / 3) % 120) * 100 + Math.round(lightness / 4);
+  // Cached colour strings: building one per quad per frame would be wasteful.
+  #color(hue, lightness, soft) {
+    const hueStep = Math.round(hue / 3) % 120;
+    const key = hueStep * 100 + Math.round(lightness / 4) + (soft > 0 ? 100000 : 0);
     let color = this.#styles.get(key);
     if (!color) {
-      color = `hsl(${(Math.round(hue / 3) % 120) * 3} 100% ${Math.round(lightness / 4) * 4}%)`;
+      color = `rgb(${soften(hslToRgb(hueStep * 3, 1, (Math.round(lightness / 4) * 4) / 100), soft).join(', ')})`;
       this.#styles.set(key, color);
     }
     return color;

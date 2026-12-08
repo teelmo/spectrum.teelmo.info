@@ -1,3 +1,5 @@
+import { hslToRgb, softAmount, soften } from '../lib/colors.js';
+
 // "LED" style: a desk-style LED display. Columns of stacked segments, coloured by height (green at the bottom,
 // through blue, violet and red, to yellow at the top), with hot centres, peak-hold segments and a table reflection.
 
@@ -6,7 +8,8 @@ const MAX_PANEL_WIDTH = 1350;
 const UNLIT = 'rgba(170, 176, 196, 0.15)';
 
 export class LedPanel {
-  #rowColors = buildRowColors();
+  #rowColors = buildRowColors(0);
+  #softness = 0;
   #sprites = [];
   #spriteKey = '';
 
@@ -39,6 +42,12 @@ export class LedPanel {
     const colX = c => x0 + pad + c * (colW + divider);
     const rowY = r => gridTop + (ROWS - 1 - r) * (segH + gapY); // row 0 is the bottom one
 
+    const amount = softAmount(s);
+    if (amount !== this.#softness) {
+      this.#softness = amount;
+      this.#rowColors = buildRowColors(amount);
+      this.#spriteKey = ''; // forces the segment sprites to be redrawn in the new colours
+    }
     this.#buildSprites(ctx, colW, segH);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
@@ -167,11 +176,12 @@ function groupBands(values, columns, peak) {
 }
 
 // Green at the bottom through cyan, blue, violet, magenta and red to yellow at the top.
-function buildRowColors() {
+function buildRowColors(softness) {
   return Array.from({ length: ROWS }, (_, r) => {
     const hue = (140 + 275 * (r / (ROWS - 1))) % 360;
-    const rgb = lightness => `rgb(${hslToRgb(hue, 1, lightness).join(', ')})`;
-    const [red, green, blue] = hslToRgb(hue, 1, 0.55);
+    const tone = lightness => soften(hslToRgb(hue, 1, lightness), softness);
+    const rgb = lightness => `rgb(${tone(lightness).join(', ')})`;
+    const [red, green, blue] = tone(0.55);
     return {
       edge: rgb(0.42), // dimmer towards the ends of the segment
       base: rgb(0.55),
@@ -179,13 +189,6 @@ function buildRowColors() {
       halo: `rgba(${red}, ${green}, ${blue}, 0.12)`
     };
   });
-}
-
-function hslToRgb(h, s, l) {
-  const k = n => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
 }
 
 // '#rrggbb' + alpha -> rgba()

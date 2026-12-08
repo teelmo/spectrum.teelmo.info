@@ -1,4 +1,4 @@
-import { PEAK_FALL_PER_SECOND } from '../config.js';
+import { PEAK_FALL_PER_SECOND, TREBLE_BOOST_MAX } from '../config.js';
 
 /**
  * Turns raw FFT bins into per-bar heights and falling peak levels.
@@ -41,7 +41,9 @@ export class SpectrumProcessor {
     const fall = PEAK_FALL_PER_SECOND * dt;
 
     for (let i = 0; i < bands; i++) {
-      const avg = this.#average(bins, i);
+      // Bands are spaced logarithmically, so a linear lift across them is an even dB-per-octave tilt.
+      const tilt = s.treble * TREBLE_BOOST_MAX * ((i + 0.5) / bands);
+      const avg = Math.min(255, this.#average(bins, i) + tilt);
       this.#smoothed[i] = this.#smoothed[i] * keep + avg * (1 - keep);
       this.norms[i] = normalise(this.#smoothed[i], s);
 

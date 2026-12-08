@@ -15,10 +15,20 @@ export const SETTING_DEFS = [
       { value: 'led', label: 'LED' }
     ]
   },
+  {
+    key: 'colors',
+    label: 'Colours',
+    value: 'glow',
+    options: [
+      { value: 'glow', label: 'Glow' },
+      { value: 'pastel', label: 'Pastel' }
+    ]
+  },
   { key: 'bars', label: 'Resolution', min: 16, max: 256, step: 8, value: 96, format: v => String(v) },
   { key: 'maxbar', label: 'Height', min: 0.1, max: 1, step: 0.05, value: 0.6, format: v => v.toFixed(2) },
   { key: 'noise', label: 'Noise floor', min: 0, max: 120, step: 1, value: 60, format: v => String(v) },
   { key: 'sens', label: 'Sensitivity', min: 0.1, max: 6, step: 0.1, value: 1.2, format: v => `${v.toFixed(1)}×` },
+  { key: 'treble', label: 'Treble boost', min: 0, max: 1, step: 0.05, value: 0.6, format: v => `${Math.round(v * 100)}%` },
   { key: 'smooth', label: 'Smoothing', min: 0, max: 0.95, step: 0.05, value: 0.85, format: v => v.toFixed(2) },
   { key: 'minbin', label: 'Low cut', min: 1, max: 60, step: 1, value: 3, format: v => String(v) }
 ];

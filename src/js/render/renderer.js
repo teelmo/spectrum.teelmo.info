@@ -1,4 +1,5 @@
 import { PEAK_CAP_HEIGHT, PEAK_MIN_NORM } from '../config.js';
+import { softAmount, soften } from '../lib/colors.js';
 import { LedPanel } from './led.js';
 import { Orb } from './orb.js';
 
@@ -19,6 +20,8 @@ export class Renderer {
   #canvas;
   #ctx;
   #palette;
+  #basePalette;
+  #softness = 0;
   #background;
   #gradients = new Map();
   #orb = new Orb();
@@ -40,6 +43,7 @@ export class Renderer {
     // alpha: false lets the browser skip compositing the canvas against the page.
     this.#ctx = canvas.getContext('2d', { alpha: false });
     ({ palette: this.#palette, background: this.#background } = readTheme());
+    this.#basePalette = this.#palette;
     new ResizeObserver(() => {
       this.#resize();
       this.onResize();
@@ -66,6 +70,13 @@ export class Renderer {
    */
   draw(norms, peaks, s, time) {
     const ctx = this.#ctx;
+    const amount = softAmount(s);
+    if (amount !== this.#softness) {
+      // Colour mode changed: soften (or restore) the palette and drop the gradients built from it.
+      this.#softness = amount;
+      this.#palette = this.#basePalette.map(color => soften(color, amount));
+      this.#gradients.clear();
+    }
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = this.#background;
     ctx.fillRect(0, 0, this.#width, this.#height);
