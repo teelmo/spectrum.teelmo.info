@@ -78,8 +78,11 @@ export class Renderer {
       this.#gradients.clear();
     }
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = this.#background;
-    ctx.fillRect(0, 0, this.#width, this.#height);
+    // The orb clears (and fades) the canvas itself, to make trails.
+    if (s.style !== 'orb') {
+      ctx.fillStyle = this.#background;
+      ctx.fillRect(0, 0, this.#width, this.#height);
+    }
 
     if (s.style === 'bars') this.#drawBars(norms, peaks, s);
     else if (s.style === 'led') this.#led.draw(this.#ctx, this.#width, this.#height, this.#background, norms, peaks, s);

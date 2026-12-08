@@ -22,14 +22,14 @@ src/js/
   audio/engine.js     microphone stream + Web Audio graph, input listing
   dsp/spectrum.js     FFT bins -> bars: log mapping, smoothing, peaks
   render/renderer.js  canvas drawing (hi-dpi aware), wave + bars styles
-  render/orb.js       the orb style (3D mesh, painter's algorithm)
+  render/orb.js       the orb style (face mesh, music-driven effects, painter's algorithm)
   render/led.js       the LED style (segment grid, sprites, reflection)
   lib/                settings store (schema drives the panel), storage, platform checks
   ui/                 settings panel, device picker, full screen, wake lock, auto-hiding controls
 src/styles/           tokens, base, stage, intro, ui, slider
 ```
 
-Four visual styles. Wave and Bars share one palette (cyan, blue, violet, magenta, defined as `--color-spectrum-*-rgb` tokens in `src/styles/tokens.css` and read by the renderer): both mirrored left/right with bass in the middle: **Wave** (default; isolated, rounded lobes drawn with curved ripple strands that drift outward; the lobe heights are the real spectrum, the ripples are decoration) and **Bars**. **Orb** is a rainbow wireframe sphere: rings from bass (bottom, red) to treble (top, blue) are deformed by the spectrum, over drifting translucent ribbons (`src/js/render/orb.js`). **LED** is a desk-style LED display: columns of stacked segments coloured by height (green at the bottom to yellow at the top) with hot centres, peak-hold segments and a table reflection; Resolution sets the number of columns (`src/js/render/led.js`).
+Four visual styles. Wave and Bars share one palette (cyan, blue, violet, magenta, defined as `--color-spectrum-*-rgb` tokens in `src/styles/tokens.css` and read by the renderer): both mirrored left/right with bass in the middle: **Wave** (default; isolated, rounded lobes drawn with curved ripple strands that drift outward; the lobe heights are the real spectrum, the ripples are decoration) and **Bars**. **Orb** is a psychedelic wireframe head. In silence it is a lit human face, swaying gently. The spectrum is split into six groups and each group is randomly given a different effect (lumps, twist, ripples, spikes, stretch and squash, melt, flower folds, colour burst, tunnel trails), reshuffled every 16 to 30 seconds with a crossfade, so it is music driven without being a spectrum in order. Loud music melts the face into abstract forms; when it gets quiet the face comes back. It draws its own trail feedback instead of clearing the canvas, and skips the trails for `prefers-reduced-motion` (`src/js/render/orb.js`). **LED** is a desk-style LED display: columns of stacked segments coloured by height (green at the bottom to yellow at the top) with hot centres, peak-hold segments and a table reflection; Resolution sets the number of columns (`src/js/render/led.js`).
 
 User-adjustable settings (style, resolution, height, noise floor, sensitivity, treble boost, smoothing, low cut) are defined once in `src/js/lib/settings.js`; the sliders are generated from that list and persisted in `localStorage`.
 

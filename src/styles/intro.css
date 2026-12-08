@@ -35,4 +35,12 @@
   .app[data-state='running'] & {
     display: none;
   }
+  /* The orb is a face while idle: keep the intro below it instead of over its nose. */
+  .app[data-style='orb'] & {
+    justify-content: flex-end;
+    padding-bottom: calc(var(--tap-size) + var(--space-lg) * 2);
+    .intro-title {
+      display: none;
+    }
+  }
 }

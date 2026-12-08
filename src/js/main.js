@@ -57,7 +57,10 @@ function loop(now) {
 }
 
 // Otherwise (idle, static style) redraw only when something changes, no animation loop.
+// The style is mirrored onto the page so the CSS can adapt (the orb's face needs the intro out of the way).
+app.dataset.style = settings.values.style;
 settings.subscribe(() => {
+  app.dataset.style = settings.values.style;
   if (!engine.running) render();
   animate();
 });
