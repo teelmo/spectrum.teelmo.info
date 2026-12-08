@@ -1,0 +1,8 @@
+# The JS/CSS/HTML keep the same file names between deploys, so make browsers (iPad Safari in particular)
+# check for a newer copy on every load instead of mixing an old file with a new page.
+# This is cheap: unchanged files are answered with a 304 and no body.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css|map|webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
