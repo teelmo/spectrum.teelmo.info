@@ -38,16 +38,29 @@ function render(now = performance.now()) {
   renderer.draw(processor.norms, processor.peaks, settings.values, now / 1000);
 }
 
-function loop(now) {
-  render(now);
-  frameId = requestAnimationFrame(loop);
+// Animate while listening, and also while idle for styles that move on their own (the orb keeps turning).
+const wantsFrames = () => engine.running || settings.values.style === 'orb';
+
+function animate() {
+  if (!frameId && wantsFrames()) frameId = requestAnimationFrame(loop);
 }
 
-// Idle (not listening): redraw only when something changes, no animation loop.
-const redraw = () => {
+function halt() {
+  cancelAnimationFrame(frameId);
+  frameId = 0;
+}
+
+function loop(now) {
+  frameId = 0;
+  render(now);
+  animate();
+}
+
+// Otherwise (idle, static style) redraw only when something changes, no animation loop.
+settings.subscribe(() => {
   if (!engine.running) render();
-};
-settings.subscribe(redraw);
+  animate();
+});
 renderer.onResize = () => render();
 
 // ─── State ──────────────────────────────────────────────────────────────────
@@ -83,7 +96,7 @@ async function start() {
     lastTime = performance.now();
     setState('running');
     wakeLock.enable();
-    frameId = requestAnimationFrame(loop);
+    animate();
     idle.wake();
   } catch (error) {
     setState('idle');
@@ -92,13 +105,14 @@ async function start() {
 }
 
 function stop(reason = '') {
-  cancelAnimationFrame(frameId);
+  halt();
   engine.stop();
   wakeLock.disable();
   processor.reset();
   setState('idle');
   message.textContent = reason;
   render();
+  animate();
   idle.wake();
 }
 
@@ -122,7 +136,7 @@ const devices = createDeviceSelect({
   onChange: () => {
     // Switch the live input: the old stream must be released before the new one opens.
     if (app.dataset.state === 'running') {
-      cancelAnimationFrame(frameId);
+      halt();
       engine.stop();
       setState('idle');
       start();
@@ -163,3 +177,4 @@ document.addEventListener('visibilitychange', () => {
 
 setState('idle');
 render();
+animate();
