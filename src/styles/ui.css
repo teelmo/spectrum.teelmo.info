@@ -12,11 +12,9 @@
   padding-top: max(var(--space-md), env(safe-area-inset-top));
   pointer-events: none;
   position: absolute;
-  @media (prefers-reduced-motion: no-preference) {
-    transition:
-      opacity var(--transition-ui),
-      visibility var(--transition-ui);
-  }
+  transition:
+    opacity var(--transition-ui),
+    visibility var(--transition-ui);
   .app[data-ui='hidden'][data-state='running'] & {
     opacity: 0;
     visibility: hidden;
@@ -172,9 +170,7 @@
   min-width: var(--tap-size);
   padding: 0 var(--space-md);
   touch-action: manipulation;
-  @media (prefers-reduced-motion: no-preference) {
-    transition: background var(--transition-fast);
-  }
+  transition: background var(--transition-fast);
   &:hover {
     background: var(--color-surface-hover);
   }
