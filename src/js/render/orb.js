@@ -24,7 +24,6 @@ const EFFECTS = 9;
 const RESHUFFLE_MIN = 16; // seconds between new random assignments
 const RESHUFFLE_MAX = 30;
 const LIGHT = normalise3(-0.5, 0.55, -0.67); // towards the light, camera space: upper left, in front
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // Face relief: [centre u, centre v, width u, width v, height]. u is right, v is up, on the unit sphere's front.
 const FEATURES = [
@@ -109,8 +108,7 @@ export class Orb {
     this.#analyse(norms, dt);
     this.#updateEffects(dt, time);
     const soft = softAmount(s);
-    // Trails and zooming feedback are skipped for people who ask for less motion.
-    const feed = reducedMotion.matches ? 0 : Math.min(1, this.#excite * 0.35 + this.#fx[TUNNEL] * 0.9);
+    const feed = Math.min(1, this.#excite * 0.35 + this.#fx[TUNNEL] * 0.9);
     this.#prepareCanvas(ctx, w, h, background, dt, gap, time, feed);
     this.#drawRibbons(ctx, w, h, time, this.#drive[0], soft, 0.45);
     this.#drawMesh(ctx, w, h, s, time, soft);
@@ -468,8 +466,7 @@ export class Orb {
     const dt = Math.min(0.1, Math.max(0, time - this.#poseTime));
     this.#poseTime = time;
     const calm = 1 - smoothstep(0.02, 0.14, this.#loud);
-    const speed = reducedMotion.matches ? 0.4 : 1;
-    this.#spin += dt * (0.1 + 0.55 * excite + 0.5 * this.#drive[0]) * speed * (1 - calm);
+    this.#spin += dt * (0.1 + 0.55 * excite + 0.5 * this.#drive[0]) * (1 - calm);
     const rest = Math.round(this.#spin / TAU) * TAU + 0.45 * Math.sin(time * 0.3);
     this.#spin += (rest - this.#spin) * (1 - Math.exp(-dt * 2.2)) * calm;
   }
