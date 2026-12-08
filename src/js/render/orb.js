@@ -1,3 +1,4 @@
+import { TempoTracker } from '../dsp/tempo.js';
 import { hslToRgb, softAmount, soften } from '../lib/colors.js';
 
 // "Orb" style: a wireframe head that wakes up with the music. In silence it is a human face, gently looking around.
@@ -21,8 +22,11 @@ const FLOWER = 6;
 const HUE = 7;
 const TUNNEL = 8;
 const EFFECTS = 9;
-const RESHUFFLE_MIN = 16; // seconds between new random assignments
+const MAX_SPIKES = 44;
+const RESHUFFLE_MIN = 16; // seconds between new random assignments when there is no steady tempo (the upper bound otherwise)
 const RESHUFFLE_MAX = 30;
+const SHUFFLE_BEATS = 32; // with a steady tempo the shuffle lands on every 32nd beat (8 bars), at least this many seconds apart:
+const SHUFFLE_MIN_GAP = 8;
 const LIGHT = normalise3(-0.5, 0.55, -0.67); // towards the light, camera space: upper left, in front
 
 // Face relief: [centre u, centre v, width u, width v, height]. u is right, v is up, on the unit sphere's front.
@@ -79,7 +83,20 @@ export class Orb {
   #weights = Array.from({ length: GROUPS }, () => new Float32Array(EFFECTS)); // group -> effect, eased towards the targets
   #targets = new Int8Array(GROUPS).fill(-1);
   #fx = new Float32Array(EFFECTS);
+  #spikes = []; // living spikes: random direction, size and lifetime, so no two look alike
+  #spikeDebt = 0; // fractional spawns carried between frames
+  #spikeX = new Float32Array(MAX_SPIKES); // per frame: direction, width, sharpness and current height of each spike
+  #spikeY = new Float32Array(MAX_SPIKES);
+  #spikeZ = new Float32Array(MAX_SPIKES);
+  #spikeWidth = new Float32Array(MAX_SPIKES);
+  #spikeSharp = new Float32Array(MAX_SPIKES);
+  #spikeAmp = new Float32Array(MAX_SPIKES);
+  #spikeCount = 0;
   #nextShuffle = 0;
+  #lastShuffle = 0;
+  #tempo = new TempoTracker();
+  #hueStep = 0; // colour wheel offset that jumps on each bar and eases into place
+  #hueTarget = 0;
   #loud = 0;
   #excite = 0; // 0 = quiet (a calm face) ... 1 = going wild
 
@@ -105,8 +122,11 @@ export class Orb {
     this.#lastTime = time;
     if (background !== this.#background) this.#setBackground(background);
 
-    this.#analyse(norms, dt);
-    this.#updateEffects(dt, time);
+    const beat = this.#analyse(norms, dt, time);
+    if (beat && this.#tempo.beat % 4 === 0) this.#hueTarget += 36; // the colours step round on the first beat of every bar
+    this.#hueStep += (this.#hueTarget - this.#hueStep) * (1 - Math.exp(-dt / 0.25));
+    this.#updateEffects(dt, time, beat);
+    this.#updateSpikes(dt, time, beat);
     const soft = softAmount(s);
     const feed = Math.min(1, this.#excite * 0.35 + this.#fx[TUNNEL] * 0.9);
     this.#prepareCanvas(ctx, w, h, background, dt, gap, time, feed);
@@ -116,9 +136,10 @@ export class Orb {
 
   // ─── Music -> effects ─────────────────────────────────────────────────────
 
-  #analyse(norms, dt) {
+  #analyse(norms, dt, time) {
     const n = norms.length;
     let total = 0;
+    let bass = 0;
     for (let g = 0; g < GROUPS; g++) {
       const from = Math.min(n - 1, Math.floor(GROUP_EDGES[g] * n));
       const to = Math.max(from + 1, Math.floor(GROUP_EDGES[g + 1] * n));
@@ -130,6 +151,7 @@ export class Orb {
       }
       const level = (sum / (to - from)) * 0.6 + max * 0.4;
       total += level;
+      if (g < 2) bass = Math.max(bass, level); // kicks and bass lines drive the beat tracker
       // Transients (a level well above its own recent average) hit harder than steady sound.
       const kick = Math.max(0, level - this.#slow[g]);
       this.#slow[g] += (level - this.#slow[g]) * (1 - Math.exp(-dt / 0.35));
@@ -140,11 +162,15 @@ export class Orb {
     const loudTarget = Math.min(1, (total / GROUPS) * 1.7);
     this.#loud += (loudTarget - this.#loud) * (1 - Math.exp(-dt / (loudTarget > this.#loud ? 0.4 : 1.4)));
     this.#excite = smoothstep(0.03, 0.3, this.#loud);
+    return this.#tempo.update(bass, dt, time);
   }
 
-  #updateEffects(dt, time) {
-    if (time >= this.#nextShuffle) {
+  #updateEffects(dt, time, beat) {
+    // Steady tempo: change the effects on a bar line, in time with the music. Otherwise on a random timer.
+    const onBar = beat && this.#tempo.confidence > 0.5 && this.#tempo.beat % SHUFFLE_BEATS === 0 && time - this.#lastShuffle > SHUFFLE_MIN_GAP;
+    if (onBar || time >= this.#nextShuffle) {
       this.#shuffle();
+      this.#lastShuffle = time;
       this.#nextShuffle = time + RESHUFFLE_MIN + Math.random() * (RESHUFFLE_MAX - RESHUFFLE_MIN);
     }
     const ease = 1 - Math.exp(-dt / 0.7);
@@ -157,6 +183,39 @@ export class Orb {
       }
     }
     for (let e = 0; e < EFFECTS; e++) this.#fx[e] = Math.min(1.4, this.#fx[e]);
+  }
+
+  // Spikes come and go at random: the louder their groups, the more are born, and each one has its own size, shape and life.
+  #updateSpikes(dt, time, beat) {
+    const spikes = this.#spikes;
+    for (let n = spikes.length - 1; n >= 0; n--) if (time - spikes[n].born > spikes[n].life) spikes.splice(n, 1);
+
+    const drive = this.#fx[SPIKES];
+    if (drive > 0.05) {
+      this.#spikeDebt += dt * (1 + 9 * drive);
+      // Every beat shoots a burst of spikes at once, more on the first beat of a bar.
+      if (beat) this.#spikeDebt += 3 + Math.floor(Math.random() * 4) + (this.#tempo.beat % 4 === 0 ? 3 : 0);
+      while (this.#spikeDebt >= 1) {
+        this.#spikeDebt -= 1;
+        if (spikes.length < MAX_SPIKES) spikes.push(newSpike(time, spikes));
+      }
+      this.#spikeDebt = Math.min(this.#spikeDebt, 1);
+    }
+
+    let count = 0;
+    for (const spike of spikes) {
+      const age = time - spike.born;
+      const envelope = smoothstep(0, 0.07, age) * (1 - age / spike.life) ** 1.6; // quick rise, slow fade
+      const quiver = 0.8 + 0.2 * Math.sin(time * spike.quiver + spike.phase);
+      this.#spikeX[count] = spike.x;
+      this.#spikeY[count] = spike.y;
+      this.#spikeZ[count] = spike.z;
+      this.#spikeWidth[count] = spike.width;
+      this.#spikeSharp[count] = spike.sharp;
+      this.#spikeAmp[count] = spike.height * envelope * quiver * Math.min(1.4, drive);
+      count++;
+    }
+    this.#spikeCount = count;
   }
 
   // Every group gets a different, randomly chosen effect.
@@ -186,7 +245,7 @@ export class Orb {
     }
     const frames = dt * 60;
     const persistence = (0.55 + 0.37 * feed) ** frames;
-    const zoom = 1 + (0.002 + 0.02 * feed) * frames;
+    const zoom = 1 + (0.002 + 0.02 * feed + 0.016 * this.#tempo.pulse * smoothstep(0.03, 0.15, this.#loud)) * frames; // each beat pushes the trails outward
     const rotation = feed * 0.014 * Math.sin(time * 0.4) * frames;
 
     // Snapshot the canvas, then draw the snapshot back over a fresh background.
@@ -257,15 +316,19 @@ export class Orb {
     const radiusPx = Math.min(w, h) * 0.26 * (1 - 0.2 * excite); // a little smaller when wild, so it stays in frame
     const gain = (s.maxbar / 0.6) * 0.78;
     const faceAmount = 1 - 0.7 * excite; // loud music melts the face into abstract forms
-    const pulse = 1 + 0.07 * this.#drive[0];
-    const hueBase = time * 8 + fx[HUE] * 160;
+    const beatGate = smoothstep(0.03, 0.15, this.#loud); // beats move the head only once there is real music
+    const pulse = 1 + 0.07 * this.#drive[0] + 0.06 * this.#tempo.pulse * beatGate;
+    const hueBase = time * 8 + fx[HUE] * 160 + this.#hueStep;
+    const spikeCount = this.#spikeCount;
     const stretch = 1 + 0.35 * gain * fx[STRETCH] * Math.sin(time * 3.3);
     const squash = 1 / Math.sqrt(stretch);
 
     // Pose: calm = a face looking at us, swaying a little; excited = a spinning, leaning head.
     this.#updateSpin(time, excite);
     const spin = this.#spin;
-    const tilt = 0.04 + excite * 0.1 * Math.sin(time * 0.7);
+    // With a steady tempo the head nods in time with it.
+    const nod = this.#tempo.confidence > 0.5 ? Math.sin(this.#tempo.phase * TAU) : 0;
+    const tilt = 0.04 + excite * 0.1 * Math.sin(time * 0.7) + 0.05 * nod * excite;
     const roll = 0.4 * excite * Math.sin(time * 0.23 + 1);
     const cosT = Math.cos(tilt);
     const sinT = Math.sin(tilt);
@@ -305,13 +368,17 @@ export class Orb {
           r += ripple;
           local += Math.abs(ripple);
         }
-        if (fx[SPIKES] > 0.01) {
-          const point = Math.sin(9 * phi + time * 0.9 + dy * 5) * Math.sin(theta * 8 - time * 1.3);
-          if (point > 0) {
-            const spike = poleFade * gain * fx[SPIKES] * 0.9 * point ** 5;
-            r += spike;
-            local += spike;
+        if (spikeCount > 0) {
+          const dz = sinTh * this.#colSin[j];
+          let sum = 0;
+          for (let n = 0; n < spikeCount; n++) {
+            // 1 - cos(angle to the spike): a cone whose width and sharpness differ per spike.
+            const away = 1 - (dx * this.#spikeX[n] + dy * this.#spikeY[n] + dz * this.#spikeZ[n]);
+            if (away < this.#spikeWidth[n]) sum += this.#spikeAmp[n] * (1 - away / this.#spikeWidth[n]) ** this.#spikeSharp[n];
           }
+          const spike = poleFade * gain * 0.9 * Math.min(sum, 1.3);
+          r += spike;
+          local += spike;
         }
         if (fx[FLOWER] > 0.01) r *= 1 + poleFade * gain * fx[FLOWER] * 0.2 * Math.cos(6 * phi + time * 0.6 + dy * 3);
         r *= pulse;
@@ -466,7 +533,8 @@ export class Orb {
     const dt = Math.min(0.1, Math.max(0, time - this.#poseTime));
     this.#poseTime = time;
     const calm = 1 - smoothstep(0.02, 0.14, this.#loud);
-    this.#spin += dt * (0.1 + 0.55 * excite + 0.5 * this.#drive[0]) * (1 - calm);
+    const kick = 1.6 * this.#tempo.pulse; // every beat gives the spin a push
+    this.#spin += dt * (0.1 + 0.55 * excite + 0.5 * this.#drive[0] + kick) * (1 - calm);
     const rest = Math.round(this.#spin / TAU) * TAU + 0.45 * Math.sin(time * 0.3);
     this.#spin += (rest - this.#spin) * (1 - Math.exp(-dt * 2.2)) * calm;
   }
@@ -554,6 +622,34 @@ export class Orb {
     }
     return color;
   }
+}
+
+// A new spike: random direction (sometimes right next to an existing one, so they form clumps), height, width
+// (needle to blunt), sharpness, lifetime and quiver.
+function newSpike(time, spikes) {
+  let x;
+  let y;
+  let z;
+  if (spikes.length > 0 && Math.random() < 0.25) {
+    const near = spikes[Math.floor(Math.random() * spikes.length)];
+    [x, y, z] = [near.x + (Math.random() - 0.5) * 0.5, near.y + (Math.random() - 0.5) * 0.5, near.z + (Math.random() - 0.5) * 0.5];
+  } else {
+    [x, y, z] = [Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1];
+  }
+  const length = Math.hypot(x, y, z) || 1;
+  const blunt = Math.random() ** 2; // mostly slim, now and then a fat one
+  return {
+    x: x / length,
+    y: y / length,
+    z: z / length,
+    height: 0.25 + 0.75 * Math.random() ** 0.8,
+    width: 0.008 + 0.075 * blunt,
+    sharp: 1.3 + 2.4 * (1 - blunt) * Math.random(),
+    born: time,
+    life: 0.5 + 3.2 * Math.random() ** 1.5,
+    quiver: 4 + Math.random() * 14,
+    phase: Math.random() * TAU
+  };
 }
 
 function normalise3(x, y, z) {
