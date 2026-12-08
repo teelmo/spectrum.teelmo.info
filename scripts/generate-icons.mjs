@@ -1,4 +1,4 @@
-// Renders public/icons/*.png from an SVG using ImageMagick (`brew install imagemagick`).
+// Renders public/img/*.png from an SVG using ImageMagick (`brew install imagemagick`).
 // Run with: npm run icons
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -27,13 +27,13 @@ function svg() {
 
 const source = join(tmpdir(), 'spectrum-icon.svg');
 writeFileSync(source, svg());
-mkdirSync('public/icons', { recursive: true });
+mkdirSync('public/img', { recursive: true });
 
 for (const [file, size] of [
   ['icon-512.png', 512],
   ['icon-192.png', 192],
   ['apple-touch-icon.png', 180]
 ]) {
-  execFileSync('magick', ['-background', 'none', '-density', '384', source, '-resize', `${size}x${size}`, `public/icons/${file}`]);
+  execFileSync('magick', ['-background', 'none', '-density', '384', source, '-resize', `${size}x${size}`, `public/img/${file}`]);
 }
-console.log('Icons written to public/icons');
+console.log('Icons written to public/img');
