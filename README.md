@@ -1,13 +1,70 @@
 # spectrum.teelmo.info
 
-**Live demo** https://teelmo.github.io/spectrum.teelmo.info/
+A full screen, live audio spectrum analyser. It listens through the device microphone (or any connected input, e.g. a display's built-in mic) and draws mirrored frequency bars. Made to be left running on an iPad.
+
+**Live**: https://spectrum.teelmo.info
+
+## Tech stack
+
+- [Vite](https://vitejs.dev/), plain ES modules (no framework), Web Audio `AnalyserNode` + canvas
+- [Biome](https://biomejs.dev/) for formatting/linting
+- Modern CSS: native nesting, design tokens in `src/styles/tokens.css`
+
+## Structure
+
+```
+index.html            entry, markup
+public/               manifest + icons, copied as-is
+scripts/              generate-icons.mjs (npm run icons)
+src/js/
+  main.js             wires everything together
+  config.js           fixed tuning constants (FFT size, peak fall rate, ...)
+  audio/engine.js     microphone stream + Web Audio graph, input listing
+  dsp/spectrum.js     FFT bins -> bars: log mapping, smoothing, peaks
+  render/renderer.js  canvas drawing (hi-dpi aware)
+  lib/                settings store (schema drives the panel), storage, platform checks
+  ui/                 settings panel, device picker, full screen, wake lock, auto-hiding controls
+src/styles/           tokens, base, stage, intro, ui, slider
+```
+
+Two visual styles share one palette (cyan, blue, violet, magenta, defined as `--color-spectrum-*-rgb` tokens in `src/styles/tokens.css` and read by the renderer): both mirrored left/right with bass in the middle: **Wave** (default; isolated, rounded lobes drawn with curved ripple strands that drift outward; the lobe heights are the real spectrum, the ripples are decoration) and **Bars**.
+
+User-adjustable settings (style, resolution, height, noise floor, sensitivity, smoothing, low cut) are defined once in `src/js/lib/settings.js`; the sliders are generated from that list and persisted in `localStorage`.
+
+## iPad / touch notes
+
+- **True full screen**: in Safari the Full screen button uses the Fullscreen API. For no browser UI at all, use Share > *Add to Home Screen* and launch from the icon (standalone mode, translucent status bar, safe areas respected).
+- Tap the visualiser to show/hide the controls; they also fade out by themselves after a few seconds of listening.
+- The screen is kept awake while listening (Screen Wake Lock, iOS 16.4+).
+- Echo cancellation, noise suppression and auto gain are switched off for the mic, so the analyser sees the real signal.
+- Microphone access requires https.
+
+## Development
+
+```
+npm install
+npm start
+```
+
+Opens at http://localhost:8080.
+
+## Build
+
+```
+npm run build        # outputs dist/
+npm run lint         # biome check
+```
+
+## Deploy
+
+```
+npm run push            # push to GitHub
+npm run sync-gh-pages   # publish dist/ to the gh-pages branch
+npm run sync-prod       # pull the latest commit on the teelmo.info server
+```
+
+`sync-prod` pulls the repo directly on the server, which serves `dist/` as-is (no build step there), so `dist/` is committed, like in david.teelmo.info.
 
 ## Rights of usage
 
 Contact Teemo Tebest.
-
-## How to build and develop
-
-Open index.html in a browser.
-
-For developing please refer to `package.json`

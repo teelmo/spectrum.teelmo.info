@@ -1,17 +1,24 @@
 {
   "name": "spectrum.teelmo.info",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.html",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
   "scripts": {
+    "build": "vite build",
+    "start": "vite",
+    "start_public": "vite --host",
+    "preview": "vite preview",
+    "format": "biome format --write src",
+    "lint": "biome check src",
+    "lint:fix": "biome check --write src",
+    "icons": "node scripts/generate-icons.mjs",
     "push": "git push",
-    "sync-gh-pages": "git subtree push --prefix public origin gh-pages"
+    "sync-gh-pages": "gh-pages -d dist",
+    "sync-prod": "ssh teelmo@teelmo.info git -C /var/www/spectrum.teelmo.info pull"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "devDependencies": {
-  },
-  "dependencies": {
+    "@biomejs/biome": "^2.4.14",
+    "gh-pages": "^6.3.0",
+    "vite": "^8.0.10"
   }
 }

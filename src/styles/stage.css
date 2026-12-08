@@ -1,0 +1,19 @@
+.app {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  background: var(--color-bg);
+  inset: 0;
+  position: fixed;
+  user-select: none;
+  &[data-ui='hidden'][data-state='running'] {
+    cursor: none;
+  }
+  .stage {
+    display: block;
+    height: 100%;
+    inset: 0;
+    position: absolute;
+    touch-action: none;
+    width: 100%;
+  }
+}

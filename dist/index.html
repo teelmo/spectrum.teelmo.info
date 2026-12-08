@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Spectrum</title>
+    <meta name="description" content="A full screen live audio spectrum analyser that listens through your device microphone." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b0d14" />
+    <meta property="og:title" content="Spectrum" />
+    <meta property="og:description" content="A full screen live audio spectrum analyser." />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="teelmo.info" />
+    <meta property="og:url" content="https://spectrum.teelmo.info" />
+    <meta property="og:image" content="https://spectrum.teelmo.info/icons/icon-512.png" />
+    <!-- Installed to the iPad home screen the app opens without any browser chrome -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Spectrum" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <script type="module" crossorigin src="./js/spectrum.teelmo.info.min.js"></script>
+    <link rel="stylesheet" crossorigin href="./css/spectrum.teelmo.info.min.css">
+  </head>
+  <body>
+    <div class="app" id="app" data-state="idle" data-ui="visible">
+      <canvas class="stage" id="stage" role="img" aria-label="Live audio spectrum"></canvas>
+
+      <div class="intro">
+        <h1 class="intro-title">Spectrum</h1>
+        <button class="button button-primary" id="start" type="button">Start microphone</button>
+        <p class="intro-message" id="message" role="status"></p>
+        <p class="intro-hint" id="install-hint" hidden>For true full screen on iPad open the Share menu and choose <strong>Add to Home Screen</strong>, then launch Spectrum from there.</p>
+      </div>
+
+      <div class="ui">
+        <section class="panel" id="panel" aria-label="Settings" hidden>
+          <div class="settings" id="settings"></div>
+          <div class="panel-row">
+            <label class="input-select" for="input-device">
+              <span>Input</span>
+              <select id="input-device"></select>
+            </label>
+            <button class="button" id="reset" type="button">Reset to defaults</button>
+          </div>
+        </section>
+
+        <nav class="toolbar" aria-label="Controls">
+          <button class="button button-primary" id="toggle" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path class="icon-mic" d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
+              <rect class="icon-stop" x="6" y="6" width="12" height="12" rx="2" />
+            </svg>
+            <span id="toggle-label">Start</span>
+          </button>
+          <button class="button" id="settings-toggle" type="button" aria-expanded="false" aria-controls="panel">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" /></svg>
+            <span>Settings</span>
+          </button>
+          <button class="button" id="fullscreen" type="button" aria-pressed="false" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path class="icon-enter" d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
+              <path class="icon-exit" d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3" />
+            </svg>
+            <span id="fullscreen-label">Full screen</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </body>
+</html>

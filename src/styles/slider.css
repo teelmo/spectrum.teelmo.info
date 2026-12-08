@@ -1,0 +1,38 @@
+/* Large, touch friendly range inputs. --progress is set from JS to fill the track. */
+.setting input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  height: var(--tap-size);
+  margin: 0;
+  touch-action: pan-y;
+  width: 100%;
+  &::-webkit-slider-runnable-track {
+    background: linear-gradient(to right, var(--color-accent) var(--progress, 50%), var(--color-border) var(--progress, 50%));
+    border-radius: 4px;
+    height: 8px;
+  }
+  &::-moz-range-track {
+    background: linear-gradient(to right, var(--color-accent) var(--progress, 50%), var(--color-border) var(--progress, 50%));
+    border-radius: 4px;
+    height: 8px;
+  }
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--color-text);
+    border: 0;
+    border-radius: 50%;
+    height: 32px;
+    margin-top: -12px;
+    width: 32px;
+  }
+  &::-moz-range-thumb {
+    background: var(--color-text);
+    border: 0;
+    border-radius: 50%;
+    height: 32px;
+    width: 32px;
+  }
+}

@@ -1,0 +1,63 @@
+import { STORAGE_SETTINGS } from '../config.js';
+import { readStorage, writeStorage } from './storage.js';
+
+// Single source of truth for the user-adjustable settings: the panel UI is generated from this list.
+// `options` makes a setting a choice (stored as a string); otherwise it is a number slider.
+export const SETTING_DEFS = [
+  {
+    key: 'style',
+    label: 'Style',
+    value: 'wave',
+    options: [
+      { value: 'wave', label: 'Wave' },
+      { value: 'bars', label: 'Bars' }
+    ]
+  },
+  { key: 'bars', label: 'Resolution', min: 16, max: 256, step: 8, value: 96, format: v => String(v) },
+  { key: 'maxbar', label: 'Height', min: 0.1, max: 1, step: 0.05, value: 0.6, format: v => v.toFixed(2) },
+  { key: 'noise', label: 'Noise floor', min: 0, max: 120, step: 1, value: 60, format: v => String(v) },
+  { key: 'sens', label: 'Sensitivity', min: 0.1, max: 6, step: 0.1, value: 1.2, format: v => `${v.toFixed(1)}×` },
+  { key: 'smooth', label: 'Smoothing', min: 0, max: 0.95, step: 0.05, value: 0.85, format: v => v.toFixed(2) },
+  { key: 'minbin', label: 'Low cut', min: 1, max: 60, step: 1, value: 3, format: v => String(v) }
+];
+
+const defaults = () => Object.fromEntries(SETTING_DEFS.map(def => [def.key, def.value]));
+
+// Returns a valid value for the setting, or undefined when `value` does not fit.
+function sanitise(def, value) {
+  if (def.options) return def.options.some(o => o.value === value) ? value : undefined;
+  return Number.isFinite(value) ? Math.min(def.max, Math.max(def.min, value)) : undefined;
+}
+
+/** Reactive settings store, persisted to localStorage. */
+export function createSettings() {
+  const stored = readStorage(STORAGE_SETTINGS, {});
+  const values = defaults();
+  for (const def of SETTING_DEFS) {
+    values[def.key] = sanitise(def, stored[def.key]) ?? def.value;
+  }
+
+  const listeners = new Set();
+  const notify = () => {
+    writeStorage(STORAGE_SETTINGS, values);
+    for (const fn of listeners) fn(values);
+  };
+
+  return {
+    values,
+    set(key, value) {
+      const def = SETTING_DEFS.find(d => d.key === key);
+      const clean = def && sanitise(def, value);
+      if (clean === undefined) return;
+      values[key] = clean;
+      notify();
+    },
+    reset() {
+      Object.assign(values, defaults());
+      notify();
+    },
+    subscribe(fn) {
+      listeners.add(fn);
+    }
+  };
+}

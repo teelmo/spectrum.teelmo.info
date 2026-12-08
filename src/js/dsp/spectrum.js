@@ -1,0 +1,97 @@
+import { PEAK_FALL_PER_SECOND } from '../config.js';
+
+/**
+ * Turns raw FFT bins into per-bar heights and falling peak levels.
+ * Bands are mirrored left/right around the centre, so the `bars` setting / 2 bands are computed.
+ */
+export class SpectrumProcessor {
+  #bands = 0;
+  #minBin = -1;
+  #binCount = 0;
+  #ranges = new Int32Array(0);
+  #smoothed = new Float32Array(0);
+
+  /** Normalised bar heights (0-1), smoothed. */
+  norms = new Float32Array(0);
+  /** Normalised peak cap levels (0-1), snapping up instantly and falling slowly. */
+  peaks = new Float32Array(0);
+
+  get bands() {
+    return this.#bands;
+  }
+
+  /**
+   * @param {Uint8Array|null} bins raw FFT data, or null while idle
+   * @param {number} dt seconds since the previous call
+   * @param {object} s current settings
+   */
+  update(bins, dt, s) {
+    const bands = bandCount(s);
+    this.#configure(bands, s.minbin, bins?.length ?? this.#binCount);
+
+    if (!bins) {
+      this.norms.fill(0);
+      this.peaks.fill(0);
+      this.#smoothed.fill(0);
+      return;
+    }
+
+    // Frame-rate independent smoothing: same feel at 60 Hz and on 120 Hz ProMotion iPads.
+    const keep = s.smooth ** (dt * 60);
+    const fall = PEAK_FALL_PER_SECOND * dt;
+
+    for (let i = 0; i < bands; i++) {
+      const avg = this.#average(bins, i);
+      this.#smoothed[i] = this.#smoothed[i] * keep + avg * (1 - keep);
+      this.norms[i] = normalise(this.#smoothed[i], s);
+
+      const raw = normalise(avg, s);
+      this.peaks[i] = raw > this.peaks[i] ? raw : Math.max(0, this.peaks[i] - fall);
+    }
+  }
+
+  /** Clears the smoothing/peak history (used when starting/stopping). */
+  reset() {
+    this.norms.fill(0);
+    this.peaks.fill(0);
+    this.#smoothed.fill(0);
+  }
+
+  #average(bins, band) {
+    let sum = 0;
+    const lo = this.#ranges[band * 2];
+    const hi = this.#ranges[band * 2 + 1];
+    for (let b = lo; b <= hi; b++) sum += bins[b];
+    return sum / (hi - lo + 1);
+  }
+
+  // Maps bars onto FFT bins logarithmically, so bass/mids get more bars than treble.
+  #configure(bands, minBin, binCount) {
+    if (bands === this.#bands && minBin === this.#minBin && binCount === this.#binCount) return;
+    this.#bands = bands;
+    this.#minBin = minBin;
+    this.#binCount = binCount;
+    this.#ranges = new Int32Array(bands * 2);
+    this.#smoothed = new Float32Array(bands);
+    this.norms = new Float32Array(bands);
+    this.peaks = new Float32Array(bands);
+
+    const span = binCount - minBin;
+    const curve = t => (binCount ** t - 1) / (binCount - 1);
+    for (let i = 0; i < bands; i++) {
+      const lo = minBin + Math.floor(span * curve(i / bands));
+      const hi = minBin + Math.ceil(span * curve((i + 1) / bands));
+      this.#ranges[i * 2] = Math.min(lo, binCount - 1);
+      this.#ranges[i * 2 + 1] = Math.min(Math.max(hi, lo), binCount - 1);
+    }
+  }
+}
+
+// Both styles mirror left/right around the centre, so each side gets half of the bars.
+export const bandCount = s => Math.floor(s.bars / 2);
+
+// Subtract the noise floor, rescale the rest to 0-1 and apply sensitivity.
+function normalise(value, { noise, sens }) {
+  const signal = Math.max(0, value - noise) / (255 - noise);
+  return Math.min(signal * sens, 1);
+}
