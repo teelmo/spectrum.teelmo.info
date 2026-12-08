@@ -59,7 +59,6 @@ npm run lint         # biome check
 
 ```
 npm run push            # push to GitHub
-npm run sync-gh-pages   # publish dist/ to the gh-pages branch
 npm run sync-prod       # pull the latest commit on the teelmo.info server
 ```
 
