@@ -11,7 +11,8 @@ export const SETTING_DEFS = [
     options: [
       { value: 'wave', label: 'Wave' },
       { value: 'bars', label: 'Bars' },
-      { value: 'orb', label: 'Orb' }
+      { value: 'orb', label: 'Orb' },
+      { value: 'led', label: 'LED' }
     ]
   },
   { key: 'bars', label: 'Resolution', min: 16, max: 256, step: 8, value: 96, format: v => String(v) },
