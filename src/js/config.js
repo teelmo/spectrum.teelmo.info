@@ -7,9 +7,10 @@ export const FFT_SIZE = 4096;
 // How fast the peak caps fall, in normalised units (0-1) per second.
 export const PEAK_FALL_PER_SECOND = 0.42;
 
-// Real sound loses energy towards the treble (roughly 3-6 dB per octave), so the highest band is lifted by up to this
-// much (in the analyser's 0-255 dB-scaled units) at full "Treble boost", rising evenly from the lowest band.
-export const TREBLE_BOOST_MAX = 110;
+// Real sound loses energy towards the treble, so "Treble boost" multiplies the part of the signal that is above the
+// noise floor by a gain rising evenly from 1 (lowest band) to 1 + boost * this value (highest band). A gain, not an
+// offset, so silence and noise below the floor stay at zero and the highs can still fall back down.
+export const TREBLE_GAIN_MAX = 2;
 
 // Peak caps below this normalised level are hidden to avoid clutter in silence.
 export const PEAK_MIN_NORM = 0.04;

@@ -39,7 +39,7 @@ User-adjustable settings (style, resolution, height, noise floor, sensitivity, t
 - Tap the visualiser to show/hide the controls; they also fade out by themselves after a few seconds of listening.
 - The screen is kept awake while listening (Screen Wake Lock, iOS 16.4+).
 - Colours switches every style between **Glow** (vivid, as designed) and **Pastel** (colours mixed halfway towards white; helpers in `src/js/lib/colors.js`).
-- Treble boost tilts the spectrum upwards (real sound loses 3-6 dB per octave towards the highs), so high notes show up in every style.
+- Treble boost gives the higher bands extra gain (real sound loses energy towards the highs), so high notes show up in every style. It only scales what is above the noise floor, so silence stays silent.
 - Echo cancellation, noise suppression and auto gain are switched off for the mic, so the analyser sees the real signal.
 - Microphone access requires https.
 

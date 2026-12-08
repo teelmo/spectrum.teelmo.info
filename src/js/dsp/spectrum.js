@@ -1,4 +1,4 @@
-import { PEAK_FALL_PER_SECOND, TREBLE_BOOST_MAX } from '../config.js';
+import { PEAK_FALL_PER_SECOND, TREBLE_GAIN_MAX } from '../config.js';
 
 /**
  * Turns raw FFT bins into per-bar heights and falling peak levels.
@@ -41,13 +41,13 @@ export class SpectrumProcessor {
     const fall = PEAK_FALL_PER_SECOND * dt;
 
     for (let i = 0; i < bands; i++) {
-      // Bands are spaced logarithmically, so a linear lift across them is an even dB-per-octave tilt.
-      const tilt = s.treble * TREBLE_BOOST_MAX * ((i + 0.5) / bands);
-      const avg = Math.min(255, this.#average(bins, i) + tilt);
+      const avg = this.#average(bins, i);
+      // Bands are spaced logarithmically, so a linear rise across them is an even gain-per-octave tilt.
+      const gain = 1 + s.treble * TREBLE_GAIN_MAX * ((i + 0.5) / bands);
       this.#smoothed[i] = this.#smoothed[i] * keep + avg * (1 - keep);
-      this.norms[i] = normalise(this.#smoothed[i], s);
+      this.norms[i] = normalise(this.#smoothed[i], s, gain);
 
-      const raw = normalise(avg, s);
+      const raw = normalise(avg, s, gain);
       this.peaks[i] = raw > this.peaks[i] ? raw : Math.max(0, this.peaks[i] - fall);
     }
   }
@@ -93,7 +93,7 @@ export class SpectrumProcessor {
 export const bandCount = s => Math.floor(s.bars / 2);
 
 // Subtract the noise floor, rescale the rest to 0-1 and apply sensitivity.
-function normalise(value, { noise, sens }) {
+function normalise(value, { noise, sens }, gain) {
   const signal = Math.max(0, value - noise) / (255 - noise);
-  return Math.min(signal * sens, 1);
+  return Math.min(signal * sens * gain, 1);
 }
