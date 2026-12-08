@@ -12,6 +12,7 @@ export class LedPanel {
   #softness = 0;
   #sprites = [];
   #spriteKey = '';
+  #pulse = 0;
 
   /**
    * @param {CanvasRenderingContext2D} ctx
@@ -21,10 +22,13 @@ export class LedPanel {
    * @param {Float32Array} norms band levels 0-1, bass first
    * @param {Float32Array} peaks band peak levels 0-1
    * @param {object} s current settings
+   * @param {number} pulse 1 on a beat, falling to 0: the columns swell, the glow flares and the bezel flashes
    */
-  draw(ctx, w, h, background, norms, peaks, s) {
+  draw(ctx, w, h, background, norms, peaks, s, pulse) {
+    this.#pulse = pulse;
     const columns = Math.min(32, Math.max(4, Math.round(s.bars / 12)));
     const levels = groupBands(norms, columns, false);
+    for (let c = 0; c < columns; c++) levels[c] = Math.min(1, levels[c] * (1 + 0.2 * pulse));
     const holds = groupBands(peaks, columns, true);
 
     // Panel geometry: a dark bezel with the segment grid inset, centred a little above the middle to leave room for the reflection.
@@ -54,7 +58,7 @@ export class LedPanel {
 
     // Bezel
     ctx.fillStyle = '#0f1118';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.08 + 0.35 * pulse})`;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.roundRect(x0, y0, panelW, panelH, panelH * 0.05);
@@ -128,10 +132,12 @@ export class LedPanel {
       const x = colX(c);
       ctx.globalAlpha = a;
       ctx.drawImage(sprite, x, y, colW, segH);
-      // Halo spilling over the gaps
+      // Halo spilling over the gaps; it flares on every beat
+      ctx.globalAlpha = Math.min(1, a * (1 + 4 * this.#pulse));
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = halo;
-      ctx.fillRect(x - 3, y - 3, colW + 6, segH + 6);
+      const spill = 3 + 5 * this.#pulse;
+      ctx.fillRect(x - spill, y - spill, colW + spill * 2, segH + spill * 2);
       ctx.globalCompositeOperation = 'source-over';
     }
     ctx.globalAlpha = 1;

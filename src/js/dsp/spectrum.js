@@ -1,4 +1,5 @@
 import { PEAK_FALL_PER_SECOND, TREBLE_GAIN_MAX } from '../config.js';
+import { TempoTracker } from './tempo.js';
 
 /**
  * Turns raw FFT bins into per-bar heights and falling peak levels.
@@ -10,11 +11,16 @@ export class SpectrumProcessor {
   #binCount = 0;
   #ranges = new Int32Array(0);
   #smoothed = new Float32Array(0);
+  #time = 0;
 
   /** Normalised bar heights (0-1), smoothed. */
   norms = new Float32Array(0);
   /** Normalised peak cap levels (0-1), snapping up instantly and falling slowly. */
   peaks = new Float32Array(0);
+  /** Beat and tempo of the bass, shared by all styles. */
+  tempo = new TempoTracker();
+  /** True for the one update in which a beat was detected. */
+  beat = false;
 
   get bands() {
     return this.#bands;
@@ -29,11 +35,13 @@ export class SpectrumProcessor {
   update(bins, dt, s, topBin) {
     const bands = bandCount(s);
     this.#configure(bands, s.minbin, topBin || bins?.length || this.#binCount);
+    this.#time += dt;
 
     if (!bins) {
       this.norms.fill(0);
       this.peaks.fill(0);
       this.#smoothed.fill(0);
+      this.beat = this.tempo.update(0, dt, this.#time);
       return;
     }
 
@@ -51,6 +59,28 @@ export class SpectrumProcessor {
       const raw = normalise(avg, s, gain);
       this.peaks[i] = raw > this.peaks[i] ? raw : Math.max(0, this.peaks[i] - fall);
     }
+    this.beat = this.tempo.update(this.#bassLevel(), dt, this.#time);
+  }
+
+  // Kicks and bass lines: the louder of the two lowest groups of bands.
+  #bassLevel() {
+    const n = this.norms.length;
+    let bass = 0;
+    for (const [start, end] of [
+      [0, 0.08],
+      [0.08, 0.2]
+    ]) {
+      const from = Math.min(n - 1, Math.floor(start * n));
+      const to = Math.max(from + 1, Math.floor(end * n));
+      let sum = 0;
+      let max = 0;
+      for (let i = from; i < to; i++) {
+        sum += this.norms[i];
+        max = Math.max(max, this.norms[i]);
+      }
+      bass = Math.max(bass, (sum / (to - from)) * 0.6 + max * 0.4);
+    }
+    return bass;
   }
 
   /** Clears the smoothing/peak history (used when starting/stopping). */

@@ -67,8 +67,10 @@ export class Renderer {
    * @param {Float32Array} peaks peak levels 0-1
    * @param {object} s current settings
    * @param {number} time seconds, drives the drifting ripples
+   * @param {import('../dsp/tempo.js').TempoTracker} tempo shared beat and tempo tracker
+   * @param {boolean} beat true when a beat was detected in this frame
    */
-  draw(norms, peaks, s, time) {
+  draw(norms, peaks, s, time, tempo, beat) {
     const ctx = this.#ctx;
     const amount = softAmount(s);
     if (amount !== this.#softness) {
@@ -84,9 +86,9 @@ export class Renderer {
       ctx.fillRect(0, 0, this.#width, this.#height);
     }
 
-    if (s.style === 'bars') this.#drawBars(norms, peaks, s);
-    else if (s.style === 'led') this.#led.draw(this.#ctx, this.#width, this.#height, this.#background, norms, peaks, s);
-    else if (s.style === 'orb') this.#orb.draw(this.#ctx, this.#width, this.#height, this.#background, norms, s, time);
+    if (s.style === 'bars') this.#drawBars(norms, peaks, s, tempo.pulse);
+    else if (s.style === 'led') this.#led.draw(this.#ctx, this.#width, this.#height, this.#background, norms, peaks, s, tempo.pulse);
+    else if (s.style === 'orb') this.#orb.draw(this.#ctx, this.#width, this.#height, this.#background, norms, s, time, tempo, beat);
     else this.#drawWave(norms, peaks, s, time);
   }
 
@@ -205,7 +207,8 @@ export class Renderer {
   // ─── Bars ─────────────────────────────────────────────────────────────────
 
   // Bass in the middle (cyan), treble at both edges (magenta). Each bar fades from a bright tip to its root.
-  #drawBars(norms, peaks, s) {
+  // `pulse` is 1 on a beat and falls to 0: every beat makes the bars swell and flash.
+  #drawBars(norms, peaks, s, pulse) {
     const ctx = this.#ctx;
     const w = this.#width;
     const bands = norms.length;
@@ -217,15 +220,16 @@ export class Renderer {
     const centre = w / 2;
     const xRight = i => centre + i * (barW + gap) + gap / 2;
     const xLeft = i => centre - (i + 1) * (barW + gap) + gap / 2;
+    const swell = 1 + 0.25 * pulse;
 
     for (let i = 0; i < bands; i++) {
-      const norm = norms[i];
+      const norm = Math.min(1, norms[i] * swell);
       const half = Math.max(2, norm * maxHalf);
       const top = baseline - half;
       const color = this.#colorAt((i + 0.5) / bands);
 
       const gradient = ctx.createLinearGradient(0, top, 0, baseline + half);
-      const tip = rgba(color, 0.55 + norm * 0.45);
+      const tip = rgba(color, Math.min(1, 0.55 + norm * 0.45 + 0.3 * pulse));
       const root = rgba(color, 0.12);
       gradient.addColorStop(0, tip);
       gradient.addColorStop(0.5, root);

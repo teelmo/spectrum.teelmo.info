@@ -1,4 +1,3 @@
-import { TempoTracker } from '../dsp/tempo.js';
 import { hslToRgb, softAmount, soften } from '../lib/colors.js';
 
 // "Orb" style: a wireframe head that wakes up with the music. In silence it is a human face, gently looking around.
@@ -94,7 +93,7 @@ export class Orb {
   #spikeCount = 0;
   #nextShuffle = 0;
   #lastShuffle = 0;
-  #tempo = new TempoTracker();
+  #tempo = { pulse: 0, confidence: 0, phase: 0, beat: 0 }; // the shared tracker, set on every draw
   #hueStep = 0; // colour wheel offset that jumps on each bar and eases into place
   #hueTarget = 0;
   #loud = 0;
@@ -115,14 +114,17 @@ export class Orb {
    * @param {Float32Array} norms band levels 0-1, bass first
    * @param {object} s current settings
    * @param {number} time seconds
+   * @param {import('../dsp/tempo.js').TempoTracker} tempo shared beat and tempo tracker
+   * @param {boolean} beat true when a beat was detected in this frame
    */
-  draw(ctx, w, h, background, norms, s, time) {
+  draw(ctx, w, h, background, norms, s, time, tempo, beat) {
+    this.#tempo = tempo;
     const gap = time - this.#lastTime;
     const dt = Math.min(0.1, Math.max(0, gap));
     this.#lastTime = time;
     if (background !== this.#background) this.#setBackground(background);
 
-    const beat = this.#analyse(norms, dt, time);
+    this.#analyse(norms, dt);
     if (beat && this.#tempo.beat % 4 === 0) this.#hueTarget += 36; // the colours step round on the first beat of every bar
     this.#hueStep += (this.#hueTarget - this.#hueStep) * (1 - Math.exp(-dt / 0.25));
     this.#updateEffects(dt, time, beat);
@@ -136,10 +138,9 @@ export class Orb {
 
   // ─── Music -> effects ─────────────────────────────────────────────────────
 
-  #analyse(norms, dt, time) {
+  #analyse(norms, dt) {
     const n = norms.length;
     let total = 0;
-    let bass = 0;
     for (let g = 0; g < GROUPS; g++) {
       const from = Math.min(n - 1, Math.floor(GROUP_EDGES[g] * n));
       const to = Math.max(from + 1, Math.floor(GROUP_EDGES[g + 1] * n));
@@ -151,7 +152,6 @@ export class Orb {
       }
       const level = (sum / (to - from)) * 0.6 + max * 0.4;
       total += level;
-      if (g < 2) bass = Math.max(bass, level); // kicks and bass lines drive the beat tracker
       // Transients (a level well above its own recent average) hit harder than steady sound.
       const kick = Math.max(0, level - this.#slow[g]);
       this.#slow[g] += (level - this.#slow[g]) * (1 - Math.exp(-dt / 0.35));
@@ -162,7 +162,6 @@ export class Orb {
     const loudTarget = Math.min(1, (total / GROUPS) * 1.7);
     this.#loud += (loudTarget - this.#loud) * (1 - Math.exp(-dt / (loudTarget > this.#loud ? 0.4 : 1.4)));
     this.#excite = smoothstep(0.03, 0.3, this.#loud);
-    return this.#tempo.update(bass, dt, time);
   }
 
   #updateEffects(dt, time, beat) {

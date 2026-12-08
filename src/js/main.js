@@ -35,7 +35,7 @@ function render(now = performance.now()) {
   const dt = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
   lastTime = now;
   processor.update(engine.read(), dt, settings.values, engine.binsBelow(MAX_FREQUENCY));
-  renderer.draw(processor.norms, processor.peaks, settings.values, now / 1000);
+  renderer.draw(processor.norms, processor.peaks, settings.values, now / 1000, processor.tempo, processor.beat);
 }
 
 // Animate while listening, and also while idle for styles that move on their own (the orb keeps turning).
