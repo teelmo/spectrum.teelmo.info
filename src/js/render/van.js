@@ -23,6 +23,8 @@ const WINDOWS = [
 const WINDOW_BOTTOM = 6.2;
 const WINDOW_TOP = 8.5;
 const BARS_PER_WINDOW = 8;
+const NAME_SIZE = 2.1; // name on the side: font size in van units
+const NAME_MAX_WIDTH = 6.2; // the room between the wheel arches
 
 export class Van {
   #stars = Array.from({ length: STAR_COUNT }, () => ({
@@ -340,10 +342,13 @@ export class Van {
     // The name on the side
     ctx.save();
     ctx.scale(1 / u, -1 / u);
-    ctx.font = `bold ${1.25 * u}px ui-rounded, system-ui, sans-serif`;
+    // Big, centred on the body between the wheel arches, and shrunk if the name is too long to fit.
+    ctx.font = `bold ${NAME_SIZE * u}px ui-rounded, system-ui, sans-serif`;
+    const fit = Math.min(1, (NAME_MAX_WIDTH * u) / ctx.measureText(VAN_NAME).width);
+    ctx.font = `bold ${NAME_SIZE * fit * u}px ui-rounded, system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillStyle = cream;
-    ctx.fillText(VAN_NAME, -5.4 * u, -3.45 * u);
+    ctx.fillText(VAN_NAME, 0, -3.4 * u);
     ctx.restore();
 
     // Lights and bumpers

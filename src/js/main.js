@@ -3,7 +3,7 @@ import { AudioEngine } from './audio/engine.js';
 import { MAX_FREQUENCY, UI_IDLE_MS } from './config.js';
 import { SpectrumProcessor } from './dsp/spectrum.js';
 import { isIOS, isStandalone } from './lib/platform.js';
-import { createSettings } from './lib/settings.js';
+import { createSettings, SETTING_DEFS } from './lib/settings.js';
 import { Renderer } from './render/renderer.js';
 import { createDeviceSelect } from './ui/device-select.js';
 import { createFullscreen } from './ui/fullscreen.js';
@@ -58,9 +58,20 @@ function loop(now) {
 
 // Otherwise (idle, static style) redraw only when something changes, no animation loop.
 // The style is mirrored onto the page so the CSS can adapt (the orb's face needs the intro out of the way).
+// The style can be preselected with the URL hash (https://spectrum.teelmo.info#van); the hash follows the chosen style.
+const styles = SETTING_DEFS.find(def => def.key === 'style').options.map(option => option.value);
+const applyHash = () => {
+  const style = location.hash.slice(1).toLowerCase();
+  if (styles.includes(style)) settings.set('style', style);
+};
+const syncHash = () => history.replaceState(null, '', `#${settings.values.style}`);
+applyHash();
 app.dataset.style = settings.values.style;
+syncHash();
+addEventListener('hashchange', applyHash);
 settings.subscribe(() => {
   app.dataset.style = settings.values.style;
+  syncHash();
   if (!engine.running) render();
   animate();
 });
