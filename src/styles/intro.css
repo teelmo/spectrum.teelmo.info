@@ -35,8 +35,9 @@
   .app[data-state='running'] & {
     display: none;
   }
-  /* The orb is a face while idle: keep the intro below it instead of over its nose. */
-  .app[data-style='orb'] & {
+  /* The orb is a face and the van a sleeping camper while idle: keep the intro below them. */
+  .app[data-style='orb'] &,
+  .app[data-style='van'] & {
     justify-content: flex-end;
     padding-bottom: calc(var(--tap-size) + var(--space-lg) * 2);
     .intro-title {

@@ -25,6 +25,9 @@ export const PEAK_CAP_HEIGHT = 3;
 // The controls fade away after this long without interaction while listening.
 export const UI_IDLE_MS = 4000;
 
+// The name painted on the side of the van style (in honour of a friend with a camper van).
+export const VAN_NAME = 'VAN LIFE';
+
 // localStorage keys
 export const STORAGE_SETTINGS = 'settings';
 

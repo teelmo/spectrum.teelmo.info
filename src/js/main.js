@@ -39,7 +39,7 @@ function render(now = performance.now()) {
 }
 
 // Animate while listening, and also while idle for styles that move on their own (the orb keeps turning).
-const wantsFrames = () => engine.running || settings.values.style === 'orb';
+const wantsFrames = () => engine.running || settings.values.style === 'orb' || settings.values.style === 'van';
 
 function animate() {
   if (!frameId && wantsFrames()) frameId = requestAnimationFrame(loop);

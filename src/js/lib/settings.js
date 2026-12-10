@@ -13,7 +13,8 @@ export const SETTING_DEFS = [
       { value: 'wave', label: 'Wave' },
       { value: 'bars', label: 'Bars' },
       { value: 'orb', label: 'Orb' },
-      { value: 'led', label: 'LED' }
+      { value: 'led', label: 'LED' },
+      { value: 'van', label: 'Van' }
     ]
   },
   {
