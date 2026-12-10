@@ -23,6 +23,44 @@ const WINDOWS = [
 const WINDOW_BOTTOM = 6.2;
 const WINDOW_TOP = 8.5;
 const BARS_PER_WINDOW = 8;
+// Things the van says (in a speech bubble) while it is awake, in random order.
+const JOKES = [
+  // The van
+  'SLEEPS 2. BADLY.',
+  'SLEEPS 4. THE KIDS KICK.',
+  '0 TO 60: EVENTUALLY',
+  'BASS-POWERED SINCE 1976',
+  'HOME IS WHERE YOU PARK IT',
+  `${VAN_NAME} AT THE WHEEL. HOLD ON.`,
+  'JUST ONE MORE CAMPSITE',
+  // France, Spain and the food
+  'BONJOUR! HOLA! HELLO!',
+  'PAELLA BREAK IN 5 KM',
+  'BAGUETTE AND PAELLA ON BOARD',
+  'FRENCH WINE, SPANISH PAELLA',
+  'IS THE PAELLA READY YET?',
+  // Rugby, and not football
+  'ALLEZ LES BLEUS!',
+  'HONK IF YOU LOVE RUGBY',
+  'A TRY! NOT A GOAL. A TRY!',
+  'FOOTBALL? NEVER HEARD OF IT',
+  'THE OFFSIDE RULE? NO IDEA',
+  // Family
+  'ARE WE THERE YET? (THE KIDS)',
+  'TWO KIDS, ONE VAN, NO PEACE',
+  'NO, DARLING, I AM NOT LOST',
+  'ASK MY WIFE. SHE NAVIGATES.',
+  // Photography and Canva
+  'STOP! GOLDEN HOUR!',
+  'WAIT, LET ME TAKE A PHOTO',
+  'ISO 100, SPEED 62 KM/H',
+  'CANVA: I LOVE IT. I HATE IT.',
+  'CANVA CRASHED. AGAIN.',
+  'I COULD DESIGN THIS IN CANVA'
+];
+const WAKE_LINE = "I'M UP! I'M UP!";
+const JOKE_EVERY = 9; // seconds between two lines
+const JOKE_SHOWN = 6.2; // seconds a line stays up
 const NAME_SIZE = 2.1; // name on the side: font size in van units
 const NAME_MAX_WIDTH = 6.2; // the room between the wheel arches
 
@@ -48,6 +86,10 @@ export class Van {
   #hueTarget = 0;
   #lastTime = 0;
   #soft = 0;
+  #line = '';
+  #spokeAt = 0;
+  #wasAwake = false;
+  #queue = [];
 
   /**
    * @param {CanvasRenderingContext2D} ctx
@@ -64,6 +106,7 @@ export class Van {
     this.#lastTime = time;
     this.#soft = softAmount(s);
     this.#analyse(norms, dt);
+    this.#updateJoke(time);
 
     const excite = this.#excite;
     const tempoScale = tempo.confidence > 0.5 ? Math.min(1.6, Math.max(0.7, tempo.bpm / 120)) : 1;
@@ -93,6 +136,7 @@ export class Van {
     this.#updatePuffs(ctx, vanX, groundY, dt, speed, beat, hue, u);
     this.#drawVan(ctx, vanX, groundY, u, norms, time, hue, tempo.pulse);
     this.#drawSleep(ctx, vanX, groundY, time, u);
+    this.#drawBubble(ctx, w, vanX, groundY, u, time);
   }
 
   // Three smoothed levels (bass, mids, treble) and an overall loudness that says how awake the van is.
@@ -315,6 +359,7 @@ export class Van {
     ctx.fillRect(-10, 2.9, 21, 0.28);
     ctx.fillStyle = this.#color(hue, 0.4, 0.8, 0.9); // beltline trim
     ctx.fillRect(-10, 5.36, 21, 0.12);
+    this.#drawFlames(ctx, time);
     // wheel arches: dark discs, clipped to the body
     ctx.fillStyle = '#07080c';
     for (const wx of WHEEL_X) {
@@ -334,10 +379,10 @@ export class Van {
     }
     ctx.stroke();
     ctx.fillStyle = '#d8dce6';
-    for (const x of [2.4, 2.0]) ctx.fillRect(x - 0.45, 5.05, 0.9, 0.2);
+    ctx.fillRect(3.55, 5.05, 0.9, 0.2); // the driver's door handle (the sliding door is busy with the name)
 
     // Windows: warm lamp light when asleep, an equaliser once the music plays.
-    for (const win of WINDOWS) this.#drawWindow(ctx, win, norms, hue);
+    for (const win of WINDOWS) this.#drawWindow(ctx, win, norms, hue, pulse);
 
     // The name on the side
     ctx.save();
@@ -382,7 +427,7 @@ export class Van {
     ctx.roundRect(8.5, 6.65, 0.45, 0.85, 0.15);
     ctx.fill();
 
-    this.#drawRoof(ctx, paint, cream, hue, pulse);
+    this.#drawRoof(ctx, paint, cream, hue, pulse, time);
     ctx.restore();
 
     this.#drawWheels(ctx, hue);
@@ -403,7 +448,7 @@ export class Van {
     ctx.fill();
   }
 
-  #drawWindow(ctx, win, norms, hue) {
+  #drawWindow(ctx, win, norms, hue, pulse) {
     const path = () => {
       ctx.beginPath();
       if (win.cab) {
@@ -439,11 +484,12 @@ export class Van {
         ctx.fillRect(win.left + k * width + 0.06, WINDOW_BOTTOM, width - 0.12, Math.max(0.08, level * height));
       }
     }
+    if (win.cab) this.#drawDriver(ctx, hue, pulse);
     ctx.restore();
   }
 
   // Roof rack with two speaker cabinets that thump with the bass, and a pop-top that rises as the van wakes up.
-  #drawRoof(ctx, paint, cream, hue, pulse) {
+  #drawRoof(ctx, paint, cream, hue, pulse, time) {
     const excite = this.#excite;
     const roofY = 9.2;
 
@@ -506,6 +552,9 @@ export class Van {
       ctx.arc(-2.5, lidTop + 0.12, 0.2, 0, TAU);
       ctx.fill();
     }
+    // A disco ball rises out of the pop-top once the music is on.
+    const ball = smoothstep(0.1, 0.5, excite);
+    if (ball > 0.01) this.#drawDisco(ctx, -4.4, lidTop, ball, hue, pulse, time);
     // Neon along the roof line, pulsing with the beat
     ctx.strokeStyle = this.#color(hue + 150, 1, 0.65, excite * (0.45 + 0.5 * pulse));
     ctx.lineWidth = 0.14;
@@ -551,6 +600,202 @@ export class Van {
     }
   }
 
+  // ─── Cheeky details ───────────────────────────────────────────────────────
+
+  // Hot-rod flames licking back from the front of the van: embers while it sleeps, roaring with the bass.
+  #drawFlames(ctx, time) {
+    const heat = 0.15 + 0.85 * Math.min(1, this.#excite * (0.5 + this.#bass));
+    const tongues = [
+      { y: 2.2, length: 5.4, thick: 1.0 },
+      { y: 3.15, length: 6.4, thick: 1.15 },
+      { y: 4.1, length: 5.6, thick: 1.05 },
+      { y: 4.95, length: 3.6, thick: 0.75 }
+    ];
+    const front = 9.95;
+    tongues.forEach((tongue, i) => {
+      const flicker = Math.sin(time * 13 + i * 2.1) * 0.5 + Math.sin(time * 7.3 + i) * 0.5;
+      const length = tongue.length * heat * (1 + 0.12 * flicker);
+      for (const [scale, hue, lightness] of [
+        [1, 12, 0.5],
+        [0.58, 46, 0.58]
+      ]) {
+        const half = (tongue.thick / 2) * scale;
+        const tipX = front - length * scale;
+        const tipY = tongue.y + 0.35 * scale * (1 + 0.5 * flicker);
+        ctx.fillStyle = this.#color(hue, 1, lightness, 0.95);
+        ctx.beginPath();
+        ctx.moveTo(front, tongue.y - half);
+        ctx.quadraticCurveTo(front - length * 0.55 * scale, tongue.y - half * 0.6, tipX, tipY);
+        ctx.quadraticCurveTo(front - length * 0.4 * scale, tongue.y + half * 1.5, front, tongue.y + half);
+        ctx.closePath();
+        ctx.fill();
+      }
+    });
+  }
+
+  // The driver: a trucker cap and sunglasses, nodding to every beat; sound asleep (head dropped) when it is quiet.
+  #drawDriver(ctx, hue, pulse) {
+    const excite = this.#excite;
+    const nod = -(0.1 + 0.5 * pulse) * excite - 0.6 * (1 - excite);
+    ctx.fillStyle = this.#color(hue + 180, 0.6, 0.4);
+    ctx.beginPath();
+    ctx.roundRect(4.9, 5.7, 2.1, 1.5, 0.5);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(6.0, 6.95);
+    ctx.rotate(nod);
+    ctx.fillStyle = this.#color(28, 0.55, 0.72);
+    ctx.beginPath();
+    ctx.arc(0, 0.62, 0.58, 0, TAU);
+    ctx.moveTo(0.5, 0.7);
+    ctx.lineTo(0.85, 0.5);
+    ctx.lineTo(0.5, 0.42);
+    ctx.fill();
+    ctx.fillStyle = this.#color(hue + 60, 0.8, 0.5); // cap: dome and a brim pointing the way the van drives
+    ctx.beginPath();
+    ctx.arc(0, 0.78, 0.6, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(0.05, 0.76, 1.05, 0.14, 0.07);
+    ctx.fill();
+    ctx.fillStyle = '#05060a'; // shades
+    ctx.beginPath();
+    ctx.roundRect(0.02, 0.45, 0.66, 0.24, 0.1);
+    ctx.fill();
+    ctx.strokeStyle = '#05060a';
+    ctx.lineWidth = 0.06;
+    ctx.beginPath();
+    ctx.moveTo(0.02, 0.6);
+    ctx.lineTo(-0.5, 0.62);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.fillRect(0.14, 0.58, 0.14, 0.05);
+    ctx.fillStyle = '#7a3b2e'; // a big grin
+    ctx.beginPath();
+    ctx.roundRect(0.18, 0.22, 0.34, 0.07 + 0.08 * excite, 0.06);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // A mirror ball that spins on the pop-top, flashes with the beat and throws coloured beams skywards.
+  #drawDisco(ctx, x, y, grow, hue, pulse, time) {
+    const r = 0.85 * grow * (1 + 0.12 * pulse);
+    const cy = y + 0.2 + r;
+    ctx.strokeStyle = '#aeb4c4';
+    ctx.lineWidth = 0.06;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, cy);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 7; k++) {
+      const angle = (((time * 0.18 + k / 7) % 1) * 0.9 + 0.05) * Math.PI; // sweeping over the sky
+      const length = 9;
+      const beam = ctx.createLinearGradient(x, cy, x + Math.cos(angle) * length, cy + Math.sin(angle) * length);
+      beam.addColorStop(0, this.#color(hue + k * 52, 1, 0.6, 0.28 * grow * (0.35 + 0.65 * pulse)));
+      beam.addColorStop(1, this.#color(hue + k * 52, 1, 0.6, 0));
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(x, cy);
+      ctx.lineTo(x + Math.cos(angle - 0.05) * length, cy + Math.sin(angle - 0.05) * length);
+      ctx.lineTo(x + Math.cos(angle + 0.05) * length, cy + Math.sin(angle + 0.05) * length);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, cy, r, 0, TAU);
+    ctx.fillStyle = '#7d849a';
+    ctx.fill();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 0.035;
+    for (let k = 0; k < 4; k++) {
+      ctx.beginPath();
+      ctx.ellipse(x, cy, Math.abs(Math.cos(time * 1.4 + (k * Math.PI) / 4)) * r, r, 0, 0, TAU);
+      ctx.stroke();
+    }
+    for (let j = -2; j <= 2; j++) {
+      ctx.beginPath();
+      ctx.moveTo(x - r, cy + (j * r) / 3);
+      ctx.lineTo(x + r, cy + (j * r) / 3);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 14; i++) {
+      const glint = Math.max(0, Math.sin(time * 4 + i * 2.3));
+      ctx.fillStyle = `rgba(255, 255, 255, ${glint * 0.9})`;
+      ctx.fillRect(x + Math.cos(i * 1.7) * r * 0.8, cy + Math.sin(i * 2.9) * r * 0.8, r * 0.18, r * 0.18);
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.8 * grow})`; // twinkles
+    ctx.lineWidth = 0.05;
+    for (let k = 0; k < 4; k++) {
+      const a = time * 0.7 + k * 1.6;
+      const sx = x + Math.cos(a) * r * 1.9;
+      const sy = cy + Math.sin(a * 1.3) * r * 1.5;
+      const size = 0.18 * Math.max(0, Math.sin(time * 5 + k * 2));
+      ctx.beginPath();
+      ctx.moveTo(sx - size, sy);
+      ctx.lineTo(sx + size, sy);
+      ctx.moveTo(sx, sy - size);
+      ctx.lineTo(sx, sy + size);
+      ctx.stroke();
+    }
+  }
+
+  // The van wakes up with a line of its own, then says something daft every few seconds.
+  #updateJoke(time) {
+    const awake = this.#wasAwake ? this.#excite > 0.2 : this.#excite > 0.5;
+    if (awake && !this.#wasAwake) {
+      this.#line = WAKE_LINE;
+      this.#spokeAt = time;
+    } else if (awake && time - this.#spokeAt > JOKE_EVERY) {
+      if (this.#queue.length === 0) this.#queue = shuffled(JOKES, this.#line);
+      this.#line = this.#queue.pop();
+      this.#spokeAt = time;
+    }
+    this.#wasAwake = awake;
+  }
+
+  #drawBubble(ctx, w, vanX, groundY, u, time) {
+    const age = time - this.#spokeAt;
+    const alpha = smoothstep(0, 0.2, age) * (1 - smoothstep(JOKE_SHOWN, JOKE_SHOWN + 0.4, age)) * smoothstep(0.15, 0.5, this.#excite);
+    if (alpha < 0.01 || !this.#line) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `bold ${1.05 * u}px ui-rounded, system-ui, sans-serif`;
+    const height = 2 * u;
+    const width = ctx.measureText(this.#line).width + 1.6 * u;
+    const left = Math.min(w - width - 0.02 * w, Math.max(0.02 * w, vanX + 5 * u - width / 2));
+    const top = Math.max(4, groundY - 12.9 * u - height);
+    const tipX = vanX + 6.6 * u;
+    const tipY = groundY - 8.4 * u; // the tail points into the cab, at the driver
+    const baseX = Math.min(left + width - 1.2 * u, Math.max(left + 1.2 * u, tipX));
+    const pop = 0.8 + 0.2 * smoothstep(0, 0.25, age); // pops up from the cab
+    ctx.translate(tipX, tipY);
+    ctx.scale(pop, pop);
+    ctx.translate(-tipX, -tipY);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+    ctx.beginPath();
+    ctx.roundRect(left, top, width, height, 0.7 * u);
+    ctx.moveTo(baseX - 0.9 * u, top + height - 1);
+    ctx.lineTo(tipX, tipY);
+    ctx.lineTo(baseX + 0.1 * u, top + height - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#1a1530';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(this.#line, left + width / 2, top + height / 2 + 0.05 * u);
+    ctx.restore();
+  }
+
   // Zzz floating up from the pop-top while the van is asleep.
   #drawSleep(ctx, vanX, groundY, time, u) {
     const asleep = 1 - this.#excite;
@@ -571,4 +816,15 @@ export class Van {
 function smoothstep(edge0, edge1, x) {
   const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
+}
+
+// A shuffled copy of the lines that does not start (when popped from the end) with the one just said.
+function shuffled(lines, last) {
+  const copy = [...lines];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  if (copy[copy.length - 1] === last) copy.unshift(copy.pop());
+  return copy;
 }

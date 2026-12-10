@@ -14,7 +14,7 @@ export const SETTING_DEFS = [
       { value: 'bars', label: 'Bars' },
       { value: 'orb', label: 'Orb' },
       { value: 'led', label: 'LED' },
-      { value: 'van', label: 'Van' }
+      { value: 'van', label: 'Epic Van' }
     ]
   },
   {
