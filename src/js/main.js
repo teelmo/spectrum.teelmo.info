@@ -39,7 +39,9 @@ function render(now = performance.now()) {
 }
 
 // Animate while listening, and also while idle for styles that move on their own (the orb keeps turning).
-const wantsFrames = () => engine.running || settings.values.style === 'orb' || settings.values.style === 'van';
+// Styles that are alive even in silence (the face, the sleeping van, the wobbling blob) keep animating while idle.
+const IDLE_ANIMATED = new Set(['orb', 'van', 'goo']);
+const wantsFrames = () => engine.running || IDLE_ANIMATED.has(settings.values.style);
 
 function animate() {
   if (!frameId && wantsFrames()) frameId = requestAnimationFrame(loop);

@@ -1,5 +1,6 @@
 import { PEAK_CAP_HEIGHT, PEAK_MIN_NORM } from '../config.js';
 import { softAmount, soften } from '../lib/colors.js';
+import { Goo } from './goo.js';
 import { LedPanel } from './led.js';
 import { Orb } from './orb.js';
 import { Van } from './van.js';
@@ -16,7 +17,7 @@ const WAVE_SAMPLE_PX = 2;
 // Raising band levels to this power suppresses quiet bands, so energy forms separate lobes instead of one blocky outline.
 const WAVE_EXPAND = 1.7;
 
-/** Draws the spectrum onto a canvas, crisp on retina/iPad displays. Styles: "wave", "bars", "orb", "led" and "van". */
+/** Draws the spectrum onto a canvas, crisp on retina/iPad displays. Styles: "wave", "bars", "orb", "led", "van" and "goo". */
 export class Renderer {
   #canvas;
   #ctx;
@@ -28,6 +29,7 @@ export class Renderer {
   #orb = new Orb();
   #led = new LedPanel();
   #van = new Van();
+  #goo = new Goo();
   #width = 0;
   #height = 0;
   #envelope = new Float32Array(512);
@@ -90,6 +92,7 @@ export class Renderer {
 
     if (s.style === 'bars') this.#drawBars(norms, peaks, s, tempo.pulse);
     else if (s.style === 'led') this.#led.draw(this.#ctx, this.#width, this.#height, this.#background, norms, peaks, s, tempo.pulse);
+    else if (s.style === 'goo') this.#goo.draw(this.#ctx, this.#width, this.#height, norms, s, time, tempo, beat);
     else if (s.style === 'van') this.#van.draw(this.#ctx, this.#width, this.#height, norms, s, time, tempo, beat);
     else if (s.style === 'orb') this.#orb.draw(this.#ctx, this.#width, this.#height, this.#background, norms, s, time, tempo, beat);
     else this.#drawWave(norms, peaks, s, time);
